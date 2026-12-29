@@ -3,7 +3,7 @@
 # 做：设置机器名、Finder 显示隐藏文件、装 Homebrew 与 Go / Rust / Node LTS / Python / VS Code，写 shell 环境
 # 系统：macOS，Apple Silicon 原生终端（不支持 Intel 与 Rosetta），兼容系统自带 Bash 3.2
 # 权限：管理员组的普通用户执行（不要包 sudo）；提权只在脚本内
-# 参数：[<机器名>]，省略时交互输入；-h/--help 查看用法；镜像见配置区
+# 参数：[--cn-mirror] [<机器名>]，省略时交互输入；-h/--help 查看用法；默认官方源，中国大陆镜像需确认
 # 改：ComputerName/LocalHostName/HostName、Finder AppleShowAllFiles、/opt/homebrew、/Applications/Visual Studio Code.app、
 #     ~/go、~/.cargo、~/.rustup、~/.nvm、~/.venvs/python3.x、~/.bash_profile 与 ~/.zshrc 的标记块
 # 完：在新 zsh 中校验通过后自删；帮助/取消/失败保留，已完成的步骤不回滚，可重跑
@@ -15,20 +15,46 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
 case "${1:-}" in
     -h|--help)
-        echo "用法：$0 [<机器名>]；初始化 macOS 精简开发环境。机器名限 1-63 位字母、数字、连字符，省略时交互输入。"
+        echo "用法：$0 [--cn-mirror] [<机器名>]；初始化 macOS 精简开发环境。"
+        echo "机器名限 1-63 位字母、数字、连字符，省略时交互输入。"
+        echo "默认使用官方源。--cn-mirror 启用中国大陆镜像；未指定时交互询问，直接回车为否。"
         exit 0
         ;;
 esac
-[[ "$#" -le 1 ]] || { echo "不支持多余参数。用法：$0 [<机器名>]" >&2; exit 2; }
+
+MACOS_SETUP_CN_MIRROR=""
+MACOS_SETUP_NAME=""
+while [[ "$#" -gt 0 ]]; do
+    case "$1" in
+        --cn-mirror)
+            [[ -z "${MACOS_SETUP_CN_MIRROR}" ]] || { echo "重复参数：--cn-mirror" >&2; exit 2; }
+            MACOS_SETUP_CN_MIRROR=1
+            ;;
+        -*)
+            echo "不支持参数：$1。用法：$0 [--cn-mirror] [<机器名>]" >&2
+            exit 2
+            ;;
+        *)
+            [[ -z "${MACOS_SETUP_NAME}" ]] || { echo "不支持多余参数。用法：$0 [--cn-mirror] [<机器名>]" >&2; exit 2; }
+            MACOS_SETUP_NAME="$1"
+            ;;
+    esac
+    shift
+done
 
 # =========================================================
-# 配置区：镜像地址留空则使用官方源
+# 中国大陆镜像：仅在用户确认后启用，默认留空即官方源
 # =========================================================
-MACOS_SETUP_BREW_GIT_REMOTE="https://mirrors.ustc.edu.cn/brew.git"
-MACOS_SETUP_BREW_API_DOMAIN="https://mirrors.ustc.edu.cn/homebrew-bottles/api"
-MACOS_SETUP_BREW_BOTTLE_DOMAIN="https://mirrors.ustc.edu.cn/homebrew-bottles"
-MACOS_SETUP_BREW_INSTALLER_MIRROR="https://mirrors.ustc.edu.cn/misc/brew-install.sh"
-MACOS_SETUP_GOPROXY="https://goproxy.cn,direct"
+MACOS_SETUP_BREW_GIT_REMOTE=""
+MACOS_SETUP_BREW_API_DOMAIN=""
+MACOS_SETUP_BREW_BOTTLE_DOMAIN=""
+MACOS_SETUP_BREW_INSTALLER_MIRROR=""
+MACOS_SETUP_GOPROXY=""
+MACOS_SETUP_RUSTUP_DIST_SERVER=""
+MACOS_SETUP_RUSTUP_UPDATE_ROOT=""
+MACOS_SETUP_NVM_NODE_MIRROR=""
+MACOS_SETUP_PIP_INDEX_URL=""
+MACOS_SETUP_NPM_REGISTRY=""
 
 MACOS_SETUP_BREW_INSTALLER="https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
 MACOS_SETUP_BREW_BIN="/opt/homebrew/bin/brew"
@@ -36,7 +62,6 @@ MACOS_SETUP_VSCODE_APP="/Applications/Visual Studio Code.app"
 MACOS_SETUP_BLOCK_BEGIN="# >>> macOS_setup_develop_small >>>"
 MACOS_SETUP_BLOCK_END="# <<< macOS_setup_develop_small <<<"
 
-MACOS_SETUP_NAME="${1:-}"
 MACOS_SETUP_PYTHON_SERIES=""
 MACOS_SETUP_WORK_DIR=""
 MACOS_SETUP_PROFILE_TMP=""
@@ -92,6 +117,56 @@ macos_setup_check_environment() {
     macos_setup_check_profile "${HOME}/.zshrc"
 }
 
+macos_setup_enable_cn_mirrors() {
+    MACOS_SETUP_BREW_GIT_REMOTE="https://mirrors.ustc.edu.cn/brew.git"
+    MACOS_SETUP_BREW_API_DOMAIN="https://mirrors.ustc.edu.cn/homebrew-bottles/api"
+    MACOS_SETUP_BREW_BOTTLE_DOMAIN="https://mirrors.ustc.edu.cn/homebrew-bottles"
+    MACOS_SETUP_BREW_INSTALLER_MIRROR="https://mirrors.ustc.edu.cn/misc/brew-install.sh"
+    MACOS_SETUP_GOPROXY="https://goproxy.cn,direct"
+    MACOS_SETUP_RUSTUP_DIST_SERVER="https://mirrors.ustc.edu.cn/rust-static"
+    MACOS_SETUP_RUSTUP_UPDATE_ROOT="https://mirrors.ustc.edu.cn/rust-static/rustup"
+    MACOS_SETUP_NVM_NODE_MIRROR="https://mirrors.ustc.edu.cn/node"
+    MACOS_SETUP_PIP_INDEX_URL="https://mirrors.ustc.edu.cn/pypi/simple"
+    MACOS_SETUP_NPM_REGISTRY="https://registry.npmmirror.com"
+}
+
+macos_setup_ask_cn_mirror() {
+    local answer
+    if [[ "${MACOS_SETUP_CN_MIRROR}" == 1 ]]; then
+        macos_setup_enable_cn_mirrors
+        echo "使用中国大陆镜像"
+        return 0
+    fi
+    if [[ ! -t 0 ]]; then
+        echo "未指定 --cn-mirror，使用官方源"
+    else
+        echo "中国大陆镜像会改 Homebrew、Go、Rust、Node、pip、npm 的下载地址。"
+        read -r -p "是否使用中国大陆镜像加速？[y/N] " answer || answer=""
+        case "${answer}" in
+            y|Y|yes|YES)
+                MACOS_SETUP_CN_MIRROR=1
+                macos_setup_enable_cn_mirrors
+                echo "使用中国大陆镜像"
+                return 0
+                ;;
+            *)
+                echo "使用官方源"
+                ;;
+        esac
+    fi
+    # 只撤掉本脚本写过的镜像，保留用户自己设置的其他源。
+    [[ "${HOMEBREW_BREW_GIT_REMOTE-}" == "https://mirrors.ustc.edu.cn/brew.git" ]] && unset HOMEBREW_BREW_GIT_REMOTE
+    [[ "${HOMEBREW_API_DOMAIN-}" == "https://mirrors.ustc.edu.cn/homebrew-bottles/api" ]] && unset HOMEBREW_API_DOMAIN
+    [[ "${HOMEBREW_BOTTLE_DOMAIN-}" == "https://mirrors.ustc.edu.cn/homebrew-bottles" ]] && unset HOMEBREW_BOTTLE_DOMAIN
+    [[ "${GOPROXY-}" == "https://goproxy.cn,direct" ]] && unset GOPROXY
+    [[ "${RUSTUP_DIST_SERVER-}" == "https://mirrors.ustc.edu.cn/rust-static" ]] && unset RUSTUP_DIST_SERVER
+    [[ "${RUSTUP_UPDATE_ROOT-}" == "https://mirrors.ustc.edu.cn/rust-static/rustup" ]] && unset RUSTUP_UPDATE_ROOT
+    [[ "${NVM_NODEJS_ORG_MIRROR-}" == "https://mirrors.ustc.edu.cn/node" ]] && unset NVM_NODEJS_ORG_MIRROR
+    [[ "${PIP_INDEX_URL-}" == "https://mirrors.ustc.edu.cn/pypi/simple" ]] && unset PIP_INDEX_URL
+    [[ "${NPM_CONFIG_REGISTRY-}" == "https://registry.npmmirror.com" ]] && unset NPM_CONFIG_REGISTRY
+    return 0
+}
+
 macos_setup_read_name() {
     if [[ -n "${MACOS_SETUP_NAME}" ]]; then
         macos_setup_name_valid "${MACOS_SETUP_NAME}" || die "机器名无效：限 1-63 位字母、数字、连字符，首尾不能是连字符。"
@@ -135,6 +210,21 @@ macos_setup_render_mirrors() {
     fi
     if [[ -n "${MACOS_SETUP_BREW_BOTTLE_DOMAIN}" ]]; then
         echo "export HOMEBREW_BOTTLE_DOMAIN=\"${MACOS_SETUP_BREW_BOTTLE_DOMAIN}\""
+    fi
+    if [[ -n "${MACOS_SETUP_RUSTUP_DIST_SERVER}" ]]; then
+        echo "export RUSTUP_DIST_SERVER=\"${MACOS_SETUP_RUSTUP_DIST_SERVER}\""
+    fi
+    if [[ -n "${MACOS_SETUP_RUSTUP_UPDATE_ROOT}" ]]; then
+        echo "export RUSTUP_UPDATE_ROOT=\"${MACOS_SETUP_RUSTUP_UPDATE_ROOT}\""
+    fi
+    if [[ -n "${MACOS_SETUP_NVM_NODE_MIRROR}" ]]; then
+        echo "export NVM_NODEJS_ORG_MIRROR=\"${MACOS_SETUP_NVM_NODE_MIRROR}\""
+    fi
+    if [[ -n "${MACOS_SETUP_PIP_INDEX_URL}" ]]; then
+        echo "export PIP_INDEX_URL=\"${MACOS_SETUP_PIP_INDEX_URL}\""
+    fi
+    if [[ -n "${MACOS_SETUP_NPM_REGISTRY}" ]]; then
+        echo "export NPM_CONFIG_REGISTRY=\"${MACOS_SETUP_NPM_REGISTRY}\""
     fi
 }
 
@@ -336,8 +426,78 @@ macos_setup_write_block() {
     echo "已更新 ${file}"
 }
 
+macos_setup_write_cargo_mirror() {
+    local file="${HOME}/.cargo/config.toml" block outside backup
+    mkdir -p "${HOME}/.cargo"
+    [[ ! -L "${file}" ]] || die "${file} 是符号链接，不改写。"
+    macos_setup_check_profile "${file}"
+    block="${MACOS_SETUP_WORK_DIR}/cargo-mirror"
+    if [[ "${MACOS_SETUP_CN_MIRROR}" == 1 ]]; then
+        outside=$(macos_setup_outside_block "${file}")
+        if printf '%s\n' "${outside}" | grep -Eq '^[[:space:]]*(\[source\.crates-io\]|replace-with[[:space:]]*=)'; then
+            echo "${file} 已有 crates 源配置，未改写"
+            return 0
+        fi
+        cat >"${block}" <<EOF
+${MACOS_SETUP_BLOCK_BEGIN}
+[source.crates-io]
+replace-with = "ustc"
+
+[source.ustc]
+registry = "sparse+https://mirrors.ustc.edu.cn/crates.io-index/"
+
+[registries.ustc]
+index = "sparse+https://mirrors.ustc.edu.cn/crates.io-index/"
+${MACOS_SETUP_BLOCK_END}
+EOF
+    else
+        : >"${block}"
+    fi
+    MACOS_SETUP_PROFILE_TMP=$(mktemp "${file}.tmp.XXXXXX")
+    if [[ -f "${file}" ]]; then
+        if grep -qxF -- "${MACOS_SETUP_BLOCK_BEGIN}" "${file}"; then
+            awk -v b="${MACOS_SETUP_BLOCK_BEGIN}" -v e="${MACOS_SETUP_BLOCK_END}" -v block="${block}" '
+                $0 == b { while ((getline line < block) > 0) print line; close(block); inside = 1; next }
+                $0 == e { inside = 0; next }
+                !inside { print }
+            ' "${file}" >"${MACOS_SETUP_PROFILE_TMP}"
+        elif [[ -s "${block}" ]]; then
+            { cat "${block}"; echo; cat "${file}"; } >"${MACOS_SETUP_PROFILE_TMP}"
+        else
+            cp -p "${file}" "${MACOS_SETUP_PROFILE_TMP}"
+        fi
+        if cmp -s "${file}" "${MACOS_SETUP_PROFILE_TMP}"; then
+            rm -f -- "${MACOS_SETUP_PROFILE_TMP}"
+            MACOS_SETUP_PROFILE_TMP=""
+            return 0
+        fi
+        backup="${file}.bak-$(date +%Y%m%d-%H%M%S)"
+        [[ ! -e "${backup}" ]] || die "备份已存在：${backup}"
+        cp -p "${file}" "${backup}"
+        cmp -s "${file}" "${backup}" || die "备份校验失败：${backup}"
+        echo "已备份到 ${backup}"
+    elif [[ -s "${block}" ]]; then
+        cat "${block}" >"${MACOS_SETUP_PROFILE_TMP}"
+        chmod 644 "${MACOS_SETUP_PROFILE_TMP}"
+    else
+        rm -f -- "${MACOS_SETUP_PROFILE_TMP}"
+        MACOS_SETUP_PROFILE_TMP=""
+        return 0
+    fi
+    if [[ ! -s "${MACOS_SETUP_PROFILE_TMP}" ]]; then
+        rm -f -- "${file}" "${MACOS_SETUP_PROFILE_TMP}"
+        MACOS_SETUP_PROFILE_TMP=""
+        echo "已移除 ${file}"
+        return 0
+    fi
+    mv -f -- "${MACOS_SETUP_PROFILE_TMP}" "${file}"
+    MACOS_SETUP_PROFILE_TMP=""
+    echo "已更新 ${file}"
+}
+
 macos_setup_write_profiles() {
     echo "=== 写入 shell 环境 ==="
+    macos_setup_write_cargo_mirror
     macos_setup_render_bash_profile >"${MACOS_SETUP_WORK_DIR}/bash_profile"
     macos_setup_render_zshrc >"${MACOS_SETUP_WORK_DIR}/zshrc"
     /bin/bash -n "${MACOS_SETUP_WORK_DIR}/bash_profile"
@@ -373,6 +533,7 @@ macos_setup_verify() {
 
 macos_setup_check_environment
 macos_setup_read_name
+macos_setup_ask_cn_mirror
 mkdir -p "${SCRIPT_DIR}/tmp"
 MACOS_SETUP_WORK_DIR=$(mktemp -d "${SCRIPT_DIR}/tmp/macos-setup.XXXXXX")
 macos_setup_set_name
