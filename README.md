@@ -155,9 +155,10 @@ curl -fsSLO https://raw.githubusercontent.com/0xdevelop/shell_tools/main/macOS_s
 ```
 
 - 仅支持 Apple Silicon 的原生终端，不支持 Intel Mac 和 Rosetta 终端。以 admin 组的普通用户执行，不要用 `sudo` 包住整个脚本。
-- 机器名限 1-63 位字母、数字、连字符，同时写入 `ComputerName`、`LocalHostName`、`HostName`。运行时交互输入，直接回车取消；也可作为参数传入，如 `./macOS_setup_develop_small.sh dev-mac`。
-- 缺少 Homebrew 时用官方安装脚本安装，Xcode Command Line Tools 由它一并安装。
-- 默认使用官方源。运行时询问是否使用中国大陆镜像，直接回车为否；也可用 `--cn-mirror` 启用。启用后 Homebrew、Go、Rust、Node、pip、npm 改用对应镜像。非交互运行且未加 `--cn-mirror` 时保持官方源。
+- 运行时先选提示语言：1 英语，2 简体中文，3 俄语，4 繁体中文。直接回车使用英语。之后的询问、进度和错误都用所选语言。也可用 `--lang 1` 到 `--lang 4` 指定。非交互运行且未指定 `--lang` 时使用英语。
+- 机器名限 1-63 位字母、数字、连字符，同时写入 `ComputerName`、`LocalHostName`、`HostName`。运行时交互输入，提示里写出当前机器名；直接回车保持当前机器名，不改 `ComputerName`、`LocalHostName`、`HostName`。也可作为参数传入，如 `./macOS_setup_develop_small.sh --lang 2 dev-mac`。非交互运行且未传机器名时，同样保持当前机器名。
+- 缺少 Homebrew 时用官方安装脚本安装。Command Line Tools 由 Homebrew 安装器在缺失时安装。本脚本不安装完整 Xcode。
+- 默认使用官方源。运行时询问是否使用中国大陆镜像，提示写明默认否，直接回车为否；也可用 `--cn-mirror` 启用。启用后 Homebrew、Go、Rust、Node、pip、npm 改用对应镜像。非交互运行且未加 `--cn-mirror` 时保持官方源。语言、机器名、镜像都直接回车时，使用英语，不改机器名，下载走官方源。显示隐藏文件、安装工具和写入环境配置仍会执行。
 - 版本选择：Node 用 `nvm install --lts` 安装最新 LTS 并设为默认。Go、Rust、Python、VS Code 没有官方 LTS 渠道，取稳定版：`go`、`rustup` + `stable` 工具链、Homebrew 当前的 `python3`、`visual-studio-code`。
 - Python 使用 Homebrew 的 `python3`，`python`、`pip` 指向同一解释器。脚本另在当前用户的 `~/.venvs/python3.x` 建独立虚拟环境，但不自动激活；需要时执行 `source ~/.venvs/python3.x/bin/activate`，`deactivate` 退出。不另建系统账号。
 - `~/.zshrc` 先 `source "$HOME/.bash_profile"`，再初始化补全；原有配置已包含这两项时不重复添加。用户目录用 `$HOME`，工具目录用 `brew shellenv`、`brew --prefix` 和 `$HOMEBREW_PREFIX` 动态取得；GOPATH 为 `~/go`。
