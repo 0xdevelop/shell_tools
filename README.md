@@ -9,6 +9,7 @@
   - [1.5. ubuntu\_cn\_dir\_to\_en\_dir.sh —— 中文用户目录改英文](#15-ubuntu_cn_dir_to_en_dirsh--中文用户目录改英文)
   - [1.6. ubuntu20+\_disable\_ubuntu\_pro.sh —— 关闭 Ubuntu Pro / ESM](#16-ubuntu20_disable_ubuntu_prosh--关闭-ubuntu-pro--esm)
   - [1.7. ubuntu22.04+_setup-xrdp.sh —— 安装 xrdp 与 XFCE](#17-ubuntu2204_setup-xrdpsh--安装-xrdp-与-xfce)
+  - [1.8. macOS\_setup\_develop\_small.sh —— macOS 新机精简开发环境](#18-macos_setup_develop_smallsh--macos-新机精简开发环境)
 - [2. 软件安装](#2-软件安装)
   - [2.1. install\_softs.sh —— 常用软件一键聚合安装](#21-install_softssh--常用软件一键聚合安装)
   - [2.2. install\_docker.sh](#22-install_dockersh)
@@ -38,7 +39,7 @@
 
 # shell_tools
 
-Linux 服务器初始化 / 软件安装 / 生产配置 / 证书 / 仓库版本 / 网络诊断 / 文件传输 / 远程桌面 的 shell 工具集。
+Linux 服务器初始化 / 软件安装 / 生产配置 / 证书 / 仓库版本 / 网络诊断 / 文件传输 / 远程桌面 / macOS 开发环境 的 shell 工具集。
 本仓独立维护；xjb_coding 等调用方使用时拉当次 `main`，不把脚本抄走、不把清单冻进插件发版。
 
 人工直接下载时，一键调用形态统一（**分支段是 `main`**）：
@@ -46,6 +47,8 @@ Linux 服务器初始化 / 软件安装 / 生产配置 / 证书 / 仓库版本 /
 ```
 wget --no-check-certificate https://raw.githubusercontent.com/0xdevelop/shell_tools/main/<脚本名> && chmod a+x ./<脚本名> && ./<脚本名> [参数]
 ```
+
+全新 macOS 没有 `wget`，改用系统自带的 `curl -fsSLO`，见 1.8。
 
 已经拿到本仓副本的 agent：读当次目录里的文件，不要再 `wget`，也不要 `--no-check-certificate`。每个 `.sh` 开头的「契约」是可直接读的边界（做什么、系统、权限、参数、会改什么、成功后是否自删）；细节以该文件和下面章节为准。不另维护 JSON / SKILL.md。新增脚本带同一套契约即可被发现。
 
@@ -141,6 +144,26 @@ wget --no-check-certificate https://raw.githubusercontent.com/0xdevelop/shell_to
 - 用 Windows App 连接 `局域网IP:3389`，Session 选 Xorg，用户名是执行脚本的用户，密码是该用户的系统登录密码。`/etc/xrdp/xrdp.ini` 没有 `[Xorg]` 时脚本会警告。
 - 可以重复执行。3389 未监听时以非零状态退出。
 - 执行成功后删除当前目录下的脚本自身；中途失败或 3389 未监听则保留。
+
+## 1.8. macOS_setup_develop_small.sh —— macOS 新机精简开发环境
+
+新 Mac 开荒：设置机器名，让 Finder 显示隐藏文件，安装 Homebrew，再装 Go、Rust、nvm、Python 和 VS Code，
+并把环境变量写入 `~/.bash_profile`，由 `~/.zshrc` 引入。
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/0xdevelop/shell_tools/main/macOS_setup_develop_small.sh && chmod a+x ./macOS_setup_develop_small.sh && ./macOS_setup_develop_small.sh
+```
+
+- 仅支持 Apple Silicon 的原生终端，不支持 Intel Mac 和 Rosetta 终端。以 admin 组的普通用户执行，不要用 `sudo` 包住整个脚本。
+- 机器名限 1-63 位字母、数字、连字符，同时写入 `ComputerName`、`LocalHostName`、`HostName`。运行时交互输入，直接回车取消；也可作为参数传入，如 `./macOS_setup_develop_small.sh dev-mac`。
+- 缺少 Homebrew 时用官方安装脚本安装，Xcode Command Line Tools 由它一并安装；官方地址下载失败时改用中科大镜像。
+- 版本选择：Node 用 `nvm install --lts` 安装最新 LTS 并设为默认。Go、Rust、Python、VS Code 没有官方 LTS 渠道，取稳定版：`go`、`rustup` + `stable` 工具链、Homebrew 当前的 `python3`、`visual-studio-code`。
+- Python 在当前用户的 `~/.venvs/python3.x` 建独立虚拟环境并默认激活，`deactivate` 可退出，`pip` 装的包不进 Homebrew 和系统目录。不另建系统账号。
+- `~/.zshrc` 先 `source "$HOME/.bash_profile"`，再初始化补全；原有配置已包含这两项时不重复添加。用户目录用 `$HOME`，工具目录用 `brew shellenv`、`brew --prefix` 和 `$HOMEBREW_PREFIX` 动态取得；GOPATH 为 `~/go`。
+- 默认使用中科大 Homebrew 镜像和 `goproxy.cn`。改用官方源时，把脚本头部配置区的镜像地址清空。
+- 环境配置写在标记块内。已有文件先备份为 `<原文件>.bak-<时间戳>`，标记块默认放在文件开头，块外的原有配置保留且后加载（`~/.zshrc` 已有引入行时，补全初始化追加到末尾）；重跑只替换标记块。文件是符号链接、标记块损坏或设置了其他 `ZDOTDIR` 时拒绝执行。
+- 重跑会把 Rust 更新并设回最新 `stable`、Node 默认版本设回最新 LTS。Python 进入新的次版本系列时另建虚拟环境，旧环境保留。已手动安装的 VS Code 保留原样。
+- 最后在干净的 zsh 中加载 `~/.zshrc`，核对各工具的路径和版本。通过后删除脚本自身；失败时保留，已完成的步骤不回滚，可直接重跑。重新打开终端后生效。
 
 # 2. 软件安装
 
