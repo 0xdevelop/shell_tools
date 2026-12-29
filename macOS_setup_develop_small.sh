@@ -253,12 +253,10 @@ export CARGO_HOME="$HOME/.cargo"
 export RUSTUP_HOME="$HOME/.rustup"
 export PATH="$(brew --prefix rustup)/bin:$CARGO_HOME/bin:$PATH"
 
-# Python：用户独立虚拟环境
+# Python：Homebrew 解释器；虚拟环境按项目自行创建，不自动激活
 EOF
-    echo "if [ -z \"\${VIRTUAL_ENV-}\" ] && [ -r \"\$HOME/.venvs/python${MACOS_SETUP_PYTHON_SERIES}/bin/activate\" ]; then"
-    echo "    . \"\$HOME/.venvs/python${MACOS_SETUP_PYTHON_SERIES}/bin/activate\""
+    echo "export PATH=\"\$(brew --prefix python@${MACOS_SETUP_PYTHON_SERIES})/libexec/bin:\$PATH\""
     cat <<'EOF'
-fi
 
 # NVM / Node
 export NVM_DIR="$HOME/.nvm"
@@ -356,17 +354,20 @@ macos_setup_verify() {
     env -i HOME="${HOME}" USER="$(id -un)" TERM=dumb PATH=/usr/bin:/bin:/usr/sbin:/sbin \
         /bin/zsh -f -c '
             venv="$HOME/.venvs/python$1"
+            macos_setup_same() { [[ -n "$1" && -e "$1" && -e "$2" && "$1" -ef "$2" ]]; }
             macos_setup_fail() { echo "校验失败：$1" >&2; exit 1; }
             source "$HOME/.zshrc" </dev/null >/dev/null || macos_setup_fail "加载 ~/.zshrc"
-            [[ -n "$HOMEBREW_PREFIX" && "$(command -v brew)" == "$HOMEBREW_PREFIX/bin/brew" ]] || macos_setup_failbrew
-            [[ "$(command -v go)" == "$HOMEBREW_PREFIX/opt/go/libexec/bin/go" ]] || macos_setup_failgo
-            [[ "$(command -v rustc)" == "$HOMEBREW_PREFIX/opt/rustup/bin/rustc" ]] || macos_setup_failrustc
-            [[ "$(command -v node)" == "$HOME/.nvm/versions/node/"* ]] || macos_setup_failnode
-            [[ "$(nvm version default)" == "$(nvm version "lts/*")" ]] || macos_setup_fail"node 默认版本不是 LTS"
-            [[ "$(command -v python)" == "$venv/bin/python" ]] || macos_setup_failpython
-            python -I -c "import sys; sys.exit(sys.prefix == sys.base_prefix)" || macos_setup_fail"python 虚拟环境"
+            macos_setup_same "$(command -v brew)" "$HOMEBREW_PREFIX/bin/brew" || macos_setup_fail brew
+            macos_setup_same "$(command -v go)" "$HOMEBREW_PREFIX/opt/go/libexec/bin/go" || macos_setup_fail go
+            macos_setup_same "$(command -v rustc)" "$HOMEBREW_PREFIX/opt/rustup/bin/rustc" || macos_setup_fail rustc
+            [[ "$(command -v node)" == "$HOME/.nvm/versions/node/"* ]] || macos_setup_fail node
+            [[ "$(nvm version default)" == "$(nvm version "lts/*")" ]] || macos_setup_fail "node 默认版本不是 LTS"
+            [[ -z "${VIRTUAL_ENV-}" ]] || macos_setup_fail "默认进入了 Python 虚拟环境"
+            macos_setup_same "$(command -v python3)" "$HOMEBREW_PREFIX/opt/python@$1/bin/python$1" || macos_setup_fail python3
+            python3 -I -c "import sys; sys.exit(sys.prefix != sys.base_prefix)" || macos_setup_fail "python3 进入了虚拟环境"
+            "$venv/bin/python" -I -c "import sys, pip; sys.exit(sys.prefix == sys.base_prefix)" || macos_setup_fail "python 虚拟环境"
             go version && rustc --version && cargo --version && node --version && npm --version \
-                && python --version && python -m pip --version
+                && python3 --version && python3 -m pip --version && "$venv/bin/python" -m pip --version
         ' verify "${MACOS_SETUP_PYTHON_SERIES}" || die "环境校验失败，请检查 ~/.zshrc 与 ~/.bash_profile 中块外的配置是否冲突。"
 }
 

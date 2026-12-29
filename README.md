@@ -158,7 +158,7 @@ curl -fsSLO https://raw.githubusercontent.com/0xdevelop/shell_tools/main/macOS_s
 - 机器名限 1-63 位字母、数字、连字符，同时写入 `ComputerName`、`LocalHostName`、`HostName`。运行时交互输入，直接回车取消；也可作为参数传入，如 `./macOS_setup_develop_small.sh dev-mac`。
 - 缺少 Homebrew 时用官方安装脚本安装，Xcode Command Line Tools 由它一并安装；官方地址下载失败时改用中科大镜像。
 - 版本选择：Node 用 `nvm install --lts` 安装最新 LTS 并设为默认。Go、Rust、Python、VS Code 没有官方 LTS 渠道，取稳定版：`go`、`rustup` + `stable` 工具链、Homebrew 当前的 `python3`、`visual-studio-code`。
-- Python 在当前用户的 `~/.venvs/python3.x` 建独立虚拟环境并默认激活，`deactivate` 可退出，`pip` 装的包不进 Homebrew 和系统目录。不另建系统账号。
+- Python 使用 Homebrew 的 `python3`，`python`、`pip` 指向同一解释器。脚本另在当前用户的 `~/.venvs/python3.x` 建独立虚拟环境，但不自动激活；需要时执行 `source ~/.venvs/python3.x/bin/activate`，`deactivate` 退出。不另建系统账号。
 - `~/.zshrc` 先 `source "$HOME/.bash_profile"`，再初始化补全；原有配置已包含这两项时不重复添加。用户目录用 `$HOME`，工具目录用 `brew shellenv`、`brew --prefix` 和 `$HOMEBREW_PREFIX` 动态取得；GOPATH 为 `~/go`。
 - 默认使用中科大 Homebrew 镜像和 `goproxy.cn`。改用官方源时，把脚本头部配置区的镜像地址清空。
 - 环境配置写在标记块内。已有文件先备份为 `<原文件>.bak-<时间戳>`，标记块默认放在文件开头，块外的原有配置保留且后加载（`~/.zshrc` 已有引入行时，补全初始化追加到末尾）；重跑只替换标记块。文件是符号链接、标记块损坏或设置了其他 `ZDOTDIR` 时拒绝执行。
