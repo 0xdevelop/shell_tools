@@ -7,7 +7,7 @@
 #     Go / Rust / Node LTS / Python / VS Code；按勾选装可选工具（推荐项默认勾选）和本地 .xip 中的完整 Xcode；写 shell 环境
 # 系统：macOS，Apple Silicon 原生终端（不支持 Intel 与 Rosetta），兼容系统自带 Bash 3.2
 # 权限：管理员组的普通用户执行（不要包 sudo）；提权只在脚本内，长任务期间后台续期 sudo
-# 参数：[--lang 1|2|3|4] [--cn-mirror] [--with 组件] [--xcode-xip 路径] [<机器名>]
+# 参数：[--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--locale 名称] [--xcode-xip 路径] [<机器名>]
 #     语言 1 英语、2 简体中文、3 俄语、4 繁体中文；
 #     一路回车 = 英语、保持机器名、官方源、可选工具只装推荐项、跳过完整 Xcode
 # 改：ComputerName/LocalHostName/HostName、Finder AppleShowAllFiles、/Library/Developer/CommandLineTools、
@@ -40,6 +40,7 @@
 #   │   ├─ check_environment ─ lib_block_check
 #   │   ├─ ui_read_name
 #   │   ├─ ui_choose_mirror ─ lib_mirror_apply（重跑时默认沿用上次的镜像选择）
+#   │   ├─ ui_choose_locale              默认 en_US.UTF-8，--locale 可改，重跑沿用
 #   │   ├─ ui_choose_components ─ ui_checklist_tui / ui_checklist_plain
 #   │   ├─ ui_choose_xcode ─ ui_normalize_xip
 #   │   ├─ check_disk ─ check_disk_need ─ comp_disk_gb / check_xcode_installed
@@ -113,6 +114,8 @@ RUSTUP_UPDATE_ROOT=https://mirrors.ustc.edu.cn/rust-static/rustup
 NVM_NODEJS_ORG_MIRROR=https://mirrors.ustc.edu.cn/node
 PIP_INDEX_URL=https://mirrors.ustc.edu.cn/pypi/simple
 NPM_CONFIG_REGISTRY=https://registry.npmmirror.com'
+# shell 语言环境默认值：统一英文，保证命令输出、排序与报错跨平台一致；--locale 可改，重跑沿用。
+readonly CONF_DEFAULT_LOCALE="en_US.UTF-8"
 readonly CONF_CN_CARGO_INDEX="sparse+https://mirrors.ustc.edu.cn/crates.io-index/"
 
 # =============================================================================
@@ -126,6 +129,7 @@ OPT_KEEP_NAME=""        # 1 = 保持机器名
 OPT_WITH_SET=""         # 1 = 已由 --with 指定
 OPT_COMPONENTS=""       # 所选可选工具，按 CONF_COMPONENTS 顺序，空格分隔
 OPT_XCODE_XIP=""        # .xip 绝对路径
+OPT_LOCALE=""           # 标记块中的 LANG/LC_ALL
 
 # 运行期：退出时由 lib_cleanup 回收。
 STATE_BAD_TOKEN=""      # 组件解析失败的输入
@@ -154,10 +158,10 @@ msg_define() {
     case "$1" in
         # ---- 参数与帮助 ----
         help_usage)
-            MSG_1='Usage: %s [--lang 1|2|3|4] [--cn-mirror] [--with NAMES] [--xcode-xip PATH] [<computer name>]'
-            MSG_2='用法：%s [--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--xcode-xip 路径] [<机器名>]'
-            MSG_3='Использование: %s [--lang 1|2|3|4] [--cn-mirror] [--with ИМЕНА] [--xcode-xip ПУТЬ] [<имя компьютера>]'
-            MSG_4='用法：%s [--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--xcode-xip 路徑] [<電腦名稱>]'
+            MSG_1='Usage: %s [--lang 1|2|3|4] [--cn-mirror] [--with NAMES] [--locale NAME] [--xcode-xip PATH] [<computer name>]'
+            MSG_2='用法：%s [--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--locale 名称] [--xcode-xip 路径] [<机器名>]'
+            MSG_3='Использование: %s [--lang 1|2|3|4] [--cn-mirror] [--with ИМЕНА] [--locale ИМЯ] [--xcode-xip ПУТЬ] [<имя компьютера>]'
+            MSG_4='用法：%s [--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--locale 名稱] [--xcode-xip 路徑] [<電腦名稱>]'
             ;;
         help_lang)
             MSG_1='Languages: 1 English, 2 Simplified Chinese, 3 Russian, 4 Traditional Chinese. If omitted, the script asks; the default follows the macOS language. Without a terminal, English is used.'
@@ -182,6 +186,12 @@ msg_define() {
             MSG_2='可选工具：--with <名称>，逗号分隔。名称：%s。另有 default（推荐项：%s）、all、none。省略时打开勾选列表，推荐项已勾选；无终端时安装推荐项。'
             MSG_3='Дополнительные инструменты: --with <имена> через запятую. Имена: %s. Также default (рекомендуемые: %s), all, none. Если не указано, откроется список с отмеченными рекомендуемыми пунктами. Без терминала устанавливаются рекомендуемые.'
             MSG_4='可選工具：--with <名稱>，逗號分隔。名稱：%s。另有 default（推薦項：%s）、all、none。省略時開啟勾選清單，推薦項已勾選；無終端機時安裝推薦項。'
+            ;;
+        help_locale)
+            MSG_1='--locale <name> sets LANG and LC_ALL in the shell block, for example zh_CN.UTF-8. Default en_US.UTF-8, which keeps tool output the same on every platform. A re-run keeps the last value.'
+            MSG_2='--locale <名称> 设置标记块中的 LANG 与 LC_ALL，例如 zh_CN.UTF-8。默认 en_US.UTF-8，保证各平台命令输出一致；重跑沿用上次的值。'
+            MSG_3='--locale <имя> задаёт LANG и LC_ALL в блоке оболочки, например ru_RU.UTF-8. По умолчанию en_US.UTF-8 — одинаковый вывод инструментов на всех платформах. Повторный запуск сохраняет прошлое значение.'
+            MSG_4='--locale <名稱> 設定標記區塊中的 LANG 與 LC_ALL，例如 zh_TW.UTF-8。預設 en_US.UTF-8，確保各平台命令輸出一致；重新執行沿用上次的值。'
             ;;
         help_xcode)
             MSG_1='Xcode: Command Line Tools need no Apple ID and are installed automatically. Downloading the full Xcode needs an Apple ID. Download Xcode_*.xip from developer.apple.com once, then pass --xcode-xip <path>.'
@@ -243,17 +253,35 @@ msg_define() {
             MSG_3='Для --xcode-xip нужен путь к файлу .xip.'
             MSG_4='--xcode-xip 需要 .xip 檔案路徑。'
             ;;
+        dup_locale)
+            MSG_1='Duplicate option: --locale'
+            MSG_2='重复参数：--locale'
+            MSG_3='Повтор параметра: --locale'
+            MSG_4='重複參數：--locale'
+            ;;
+        need_locale)
+            MSG_1='--locale requires a name, for example zh_CN.UTF-8.'
+            MSG_2='--locale 需要名称，例如 zh_CN.UTF-8。'
+            MSG_3='Для --locale нужно имя, например ru_RU.UTF-8.'
+            MSG_4='--locale 需要名稱，例如 zh_TW.UTF-8。'
+            ;;
+        bad_locale)
+            MSG_1='Unsupported locale: %s. Use a UTF-8 locale listed by locale -a, for example zh_CN.UTF-8.'
+            MSG_2='不支持的语言环境：%s。请使用 locale -a 列出的 UTF-8 语言环境，例如 zh_CN.UTF-8。'
+            MSG_3='Неподдерживаемая локаль: %s. Укажите UTF-8 локаль из locale -a, например ru_RU.UTF-8.'
+            MSG_4='不支援的語言環境：%s。請使用 locale -a 列出的 UTF-8 語言環境，例如 zh_TW.UTF-8。'
+            ;;
         bad_opt)
-            MSG_1='Unsupported option: %s. Usage: %s [--lang 1|2|3|4] [--cn-mirror] [--with NAMES] [--xcode-xip PATH] [<computer name>]'
-            MSG_2='不支持参数：%s。用法：%s [--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--xcode-xip 路径] [<机器名>]'
-            MSG_3='Неподдерживаемый параметр: %s. Использование: %s [--lang 1|2|3|4] [--cn-mirror] [--with ИМЕНА] [--xcode-xip ПУТЬ] [<имя компьютера>]'
-            MSG_4='不支援參數：%s。用法：%s [--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--xcode-xip 路徑] [<電腦名稱>]'
+            MSG_1='Unsupported option: %s. Usage: %s [--lang 1|2|3|4] [--cn-mirror] [--with NAMES] [--locale NAME] [--xcode-xip PATH] [<computer name>]'
+            MSG_2='不支持参数：%s。用法：%s [--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--locale 名称] [--xcode-xip 路径] [<机器名>]'
+            MSG_3='Неподдерживаемый параметр: %s. Использование: %s [--lang 1|2|3|4] [--cn-mirror] [--with ИМЕНА] [--locale ИМЯ] [--xcode-xip ПУТЬ] [<имя компьютера>]'
+            MSG_4='不支援參數：%s。用法：%s [--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--locale 名稱] [--xcode-xip 路徑] [<電腦名稱>]'
             ;;
         extra_arg)
-            MSG_1='Unexpected argument. Usage: %s [--lang 1|2|3|4] [--cn-mirror] [--with NAMES] [--xcode-xip PATH] [<computer name>]'
-            MSG_2='不支持多余参数。用法：%s [--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--xcode-xip 路径] [<机器名>]'
-            MSG_3='Лишний аргумент. Использование: %s [--lang 1|2|3|4] [--cn-mirror] [--with ИМЕНА] [--xcode-xip ПУТЬ] [<имя компьютера>]'
-            MSG_4='不支援多餘參數。用法：%s [--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--xcode-xip 路徑] [<電腦名稱>]'
+            MSG_1='Unexpected argument. Usage: %s [--lang 1|2|3|4] [--cn-mirror] [--with NAMES] [--locale NAME] [--xcode-xip PATH] [<computer name>]'
+            MSG_2='不支持多余参数。用法：%s [--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--locale 名称] [--xcode-xip 路径] [<机器名>]'
+            MSG_3='Лишний аргумент. Использование: %s [--lang 1|2|3|4] [--cn-mirror] [--with ИМЕНА] [--locale ИМЯ] [--xcode-xip ПУТЬ] [<имя компьютера>]'
+            MSG_4='不支援多餘參數。用法：%s [--lang 1|2|3|4] [--cn-mirror] [--with 工具] [--locale 名稱] [--xcode-xip 路徑] [<電腦名稱>]'
             ;;
         # ---- 交互：语言 ----
         ask_lang)
@@ -669,6 +697,12 @@ msg_define() {
             MSG_2='下载源：官方源'
             MSG_3='Источник загрузки: официальный'
             MSG_4='下載來源：官方來源'
+            ;;
+        plan_locale)
+            MSG_1='Shell locale (LANG, LC_ALL): %s'
+            MSG_2='shell 语言环境（LANG、LC_ALL）：%s'
+            MSG_3='Локаль оболочки (LANG, LC_ALL): %s'
+            MSG_4='shell 語言環境（LANG、LC_ALL）：%s'
             ;;
         plan_base)
             MSG_1='Always: Command Line Tools, Homebrew, Go, Rust, Node LTS, Python, VS Code'
@@ -1837,6 +1871,25 @@ ui_name_valid() {
     [[ "${#1}" -le 63 && "$1" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$ ]]
 }
 
+# ui_locale_valid <名称>：须为 UTF-8，且在本机 locale -a 中存在。
+# 不用 grep -q：提前退出会让 locale 收到 SIGPIPE，在 pipefail 下误判为不存在。
+ui_locale_valid() {
+    [[ "$1" == *.UTF-8 ]] || return 1
+    locale -a 2>/dev/null | grep -xF -- "$1" >/dev/null
+}
+
+# ui_choose_locale：未指定 --locale 时沿用上次写入标记块的值，否则用默认值。
+ui_choose_locale() {
+    local last
+    [[ -z "${OPT_LOCALE}" ]] || return 0
+    last=$(lib_block_inside "${HOME}/.bash_profile" | sed -n 's/^export LANG=["]*\([^"]*\)["]*$/\1/p' | tail -n 1) || last=""
+    if [[ -n "${last}" ]] && ui_locale_valid "${last}"; then
+        OPT_LOCALE="${last}"
+    else
+        OPT_LOCALE="${CONF_DEFAULT_LOCALE}"
+    fi
+}
+
 ui_print_help() {
     local lang langs="1 2 3 4"
     if [[ -n "${OPT_LANG}" ]]; then
@@ -1849,6 +1902,7 @@ ui_print_help() {
         msg_text help_name
         msg_text help_mirror
         msg_text help_with "${CONF_COMPONENTS// /, }" "$(comp_defaults)"
+        msg_text help_locale
         msg_text help_xcode
         echo
     done
@@ -1890,6 +1944,19 @@ ui_parse_args() {
                 [[ -n "${value//[ ,]/}" ]] || lib_die_usage need_with
                 comp_parse_list "${value}" || lib_die_usage bad_with "${STATE_BAD_TOKEN}"
                 OPT_WITH_SET=1
+                ;;
+            --locale|--locale=*)
+                [[ -z "${OPT_LOCALE}" ]] || lib_die_usage dup_locale
+                if [[ "$1" == --locale ]]; then
+                    shift
+                    [[ "$#" -gt 0 ]] || lib_die_usage need_locale
+                    value="$1"
+                else
+                    value="${1#--locale=}"
+                fi
+                [[ -n "${value}" ]] || lib_die_usage need_locale
+                ui_locale_valid "${value}" || lib_die_usage bad_locale "${value}"
+                OPT_LOCALE="${value}"
                 ;;
             --xcode-xip|--xcode-xip=*)
                 [[ -z "${OPT_XCODE_XIP}" ]] || lib_die_usage dup_xcode
@@ -2319,9 +2386,9 @@ check_disk() {
 render_bash_profile() {
     local c hook
     echo "${CONF_BLOCK_BEGIN}"
+    echo "export LC_ALL=\"${OPT_LOCALE:-${CONF_DEFAULT_LOCALE}}\""
+    echo "export LANG=\"${OPT_LOCALE:-${CONF_DEFAULT_LOCALE}}\""
     cat <<'EOF'
-export LC_ALL=en_US.UTF-8
-export LANG=en_US.UTF-8
 
 alias ll='ls -alF'
 alias la='ls -A'
@@ -2722,6 +2789,9 @@ ui_build_rerun() {
     if [[ "${OPT_CN_MIRROR}" == 1 ]]; then
         cmd="${cmd} --cn-mirror"
     fi
+    if [[ -n "${OPT_LOCALE}" && "${OPT_LOCALE}" != "${CONF_DEFAULT_LOCALE}" ]]; then
+        cmd="${cmd} --locale ${OPT_LOCALE}"
+    fi
     cmd="${cmd} --with ${OPT_COMPONENTS:-none}"
     cmd="${cmd// --with ${OPT_COMPONENTS}/ --with ${OPT_COMPONENTS// /,}}"
     if [[ -n "${OPT_XCODE_XIP}" ]]; then
@@ -2748,6 +2818,7 @@ ui_confirm_plan() {
     else
         msg_text plan_mirror_official
     fi
+    msg_text plan_locale "${OPT_LOCALE}"
     msg_text plan_base
     if [[ -n "${OPT_COMPONENTS}" ]]; then
         msg_text plan_extras "${OPT_COMPONENTS}"
@@ -2771,6 +2842,7 @@ phase_prepare() {
     check_environment
     ui_read_name
     ui_choose_mirror
+    ui_choose_locale
     ui_choose_components
     ui_choose_xcode
     check_disk

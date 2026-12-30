@@ -173,13 +173,14 @@ curl -fsSLO https://raw.githubusercontent.com/0xdevelop/shell_tools/main/macOS_s
 | `--lang 1\|2\|3\|4` | 英语、简体中文、俄语、繁体中文 | 交互时跟随系统语言，否则英语 |
 | `--cn-mirror` | Homebrew、Go、Rust、Node、pip、npm、cargo 改用中国大陆镜像 | 官方源；重跑时沿用上次选择 |
 | `--with 名称,…` | 可选工具；另有 `default`（默认勾选项）、`all`、`none` | `default` |
+| `--locale 名称` | 标记块中的 `LANG`、`LC_ALL`，须为 `locale -a` 列出的 UTF-8 语言环境，如 `zh_CN.UTF-8` | `en_US.UTF-8`（命令输出跨平台一致）；重跑时沿用上次的值 |
 | `--xcode-xip 路径` | 从本地 `.xip` 安装完整 Xcode，并接受其许可协议 | 不装 |
 | `<电脑名>` | 1–63 位英文字母、数字、连字符 | 不改 |
 
 **改动范围**
 
 - 系统：电脑名（仅在指定时修改）；Finder 显示隐藏文件。
-- shell 配置：在 `~/.bash_profile`、`~/.zshrc` 中写入标记块（启用镜像时还有 `~/.cargo/config.toml`），原文件先备份为 `<原文件>.bak-<时间>`，重跑只替换标记块。标记块包含各工具的 PATH、`LANG`/`LC_ALL=en_US.UTF-8`，以及 `ll` `la` `l` 别名。
+- shell 配置：在 `~/.bash_profile`、`~/.zshrc` 中写入标记块（启用镜像时还有 `~/.cargo/config.toml`），原文件先备份为 `<原文件>.bak-<时间>`，重跑只替换标记块。标记块包含各工具的 PATH、`LANG`/`LC_ALL`（默认 `en_US.UTF-8`，见 `--locale`），以及 `ll` `la` `l` 别名。
 - Python：另建 `~/.venvs/python3.x` 虚拟环境，不自动激活。
 - 日志：`~/Library/Logs/macOS_setup_develop_small/`。
 
