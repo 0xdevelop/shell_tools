@@ -2320,8 +2320,13 @@ render_bash_profile() {
     local c hook
     echo "${CONF_BLOCK_BEGIN}"
     cat <<'EOF'
-export LC_ALL=en_US.UTF-8
-export LANG=en_US.UTF-8
+# Locale: only filled in when the session has none, so the user's language is kept
+if [ -z "${LC_ALL-}" ] && [ -z "${LANG-}" ]; then
+    export LC_ALL=en_US.UTF-8
+fi
+if [ -z "${LANG-}" ]; then
+    export LANG=en_US.UTF-8
+fi
 
 alias ll='ls -alF'
 alias la='ls -A'
