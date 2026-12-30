@@ -179,7 +179,7 @@ curl -fsSLO https://raw.githubusercontent.com/0xdevelop/shell_tools/main/macOS_s
 **改动范围**
 
 - 系统：电脑名（仅在指定时修改）；Finder 显示隐藏文件。
-- shell 配置：在 `~/.bash_profile`、`~/.zshrc` 中写入标记块（启用镜像时还有 `~/.cargo/config.toml`），原文件先备份为 `<原文件>.bak-<时间>`，重跑只替换标记块。标记块包含各工具的 PATH、`ll` `la` `l` 别名；`LANG` 未设置时补为 `en_US.UTF-8`，`LC_ALL` 只在它与 `LANG` 都未设置时才设置，不覆盖已有的语言环境。
+- shell 配置：在 `~/.bash_profile`、`~/.zshrc` 中写入标记块（启用镜像时还有 `~/.cargo/config.toml`），原文件先备份为 `<原文件>.bak-<时间>`，重跑只替换标记块。标记块包含各工具的 PATH、`LANG`/`LC_ALL=en_US.UTF-8`，以及 `ll` `la` `l` 别名。
 - Python：另建 `~/.venvs/python3.x` 虚拟环境，不自动激活。
 - 日志：`~/Library/Logs/macOS_setup_develop_small/`。
 
