@@ -147,24 +147,45 @@ wget --no-check-certificate https://raw.githubusercontent.com/0xdevelop/shell_to
 
 ## 1.8. macOS_setup_develop_small.sh —— macOS 新机精简开发环境
 
-新 Mac 开荒：设置机器名，让 Finder 显示隐藏文件，安装 Homebrew，再装 Go、Rust、nvm、Python 和 VS Code，
-并把环境变量写入 `~/.bash_profile`，由 `~/.zshrc` 引入。
+新 Mac 一键配置开发环境。仅支持 Apple Silicon；用管理员账户直接运行，不要加 `sudo`。
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/0xdevelop/shell_tools/main/macOS_setup_develop_small.sh && chmod a+x ./macOS_setup_develop_small.sh && ./macOS_setup_develop_small.sh
 ```
 
-- 仅支持 Apple Silicon 的原生终端，不支持 Intel Mac 和 Rosetta 终端。以 admin 组的普通用户执行，不要用 `sudo` 包住整个脚本。
-- 运行时先选提示语言：1 英语，2 简体中文，3 俄语，4 繁体中文。直接回车使用英语。之后的询问、进度和错误都用所选语言。也可用 `--lang 1` 到 `--lang 4` 指定。非交互运行且未指定 `--lang` 时使用英语。
-- 机器名限 1-63 位字母、数字、连字符，同时写入 `ComputerName`、`LocalHostName`、`HostName`。运行时交互输入，提示里写出当前机器名；直接回车保持当前机器名，不改 `ComputerName`、`LocalHostName`、`HostName`。也可作为参数传入，如 `./macOS_setup_develop_small.sh --lang 2 dev-mac`。非交互运行且未传机器名时，同样保持当前机器名。
-- 缺少 Homebrew 时用官方安装脚本安装。Command Line Tools 由 Homebrew 安装器在缺失时安装。本脚本不安装完整 Xcode。
-- 默认使用官方源。运行时询问是否使用中国大陆镜像，提示写明默认否，直接回车为否；也可用 `--cn-mirror` 启用。启用后 Homebrew、Go、Rust、Node、pip、npm 改用对应镜像。非交互运行且未加 `--cn-mirror` 时保持官方源。语言、机器名、镜像都直接回车时，使用英语，不改机器名，下载走官方源。显示隐藏文件、安装工具和写入环境配置仍会执行。
-- 版本选择：Node 用 `nvm install --lts` 安装最新 LTS 并设为默认。Go、Rust、Python、VS Code 没有官方 LTS 渠道，取稳定版：`go`、`rustup` + `stable` 工具链、Homebrew 当前的 `python3`、`visual-studio-code`。
-- Python 使用 Homebrew 的 `python3`，`python`、`pip` 指向同一解释器。脚本另在当前用户的 `~/.venvs/python3.x` 建独立虚拟环境，但不自动激活；需要时执行 `source ~/.venvs/python3.x/bin/activate`，`deactivate` 退出。不另建系统账号。
-- `~/.zshrc` 先 `source "$HOME/.bash_profile"`，再初始化补全；原有配置已包含这两项时不重复添加。用户目录用 `$HOME`，工具目录用 `brew shellenv`、`brew --prefix` 和 `$HOMEBREW_PREFIX` 动态取得；GOPATH 为 `~/go`。
-- 环境配置写在标记块内。已有文件先备份为 `<原文件>.bak-<时间戳>`，标记块默认放在文件开头，块外的原有配置保留且后加载（`~/.zshrc` 已有引入行时，补全初始化追加到末尾）；重跑只替换标记块。文件是符号链接、标记块损坏或设置了其他 `ZDOTDIR` 时拒绝执行。
-- 重跑会把 Rust 更新并设回最新 `stable`、Node 默认版本设回最新 LTS。Python 进入新的次版本系列时另建虚拟环境，旧环境保留。已手动安装的 VS Code 保留原样。
-- 最后在干净的 zsh 中加载 `~/.zshrc`，核对各工具的路径和版本。通过后删除脚本自身；失败时保留，已完成的步骤不回滚，可直接重跑。重新打开终端后生效。
+**安装内容**
+
+- 始终安装：Command Line Tools、Homebrew、Go、Rust、Node（最新 LTS）、Python、VS Code。
+- 可选工具：运行时在勾选列表中选择。默认勾选 `git` `wget` `jq` `ripgrep` `tree`；其余默认不勾：`git-lfs` `yq` `fd` `fzf` `htop` `tmux` `gh` `gnupg`，以及开发环境 `java`（Temurin 25 LTS + Maven + Gradle）、`container`（colima + docker CLI）、`db`（mysql、psql、redis 客户端）、`k8s`（kubectl + helm + k9s）、`pytools`（uv + pipx）。
+- 完整 Xcode：下载需要 Apple ID，脚本无法代为下载。已有 `Xcode_*.xip` 时，运行时输入路径或用 `--xcode-xip` 安装；不提供则不装。
+
+**运行过程**
+
+1. 依次询问语言、电脑名、是否使用中国大陆镜像、可选工具、Xcode `.xip` 路径。全部直接回车，即跟随系统语言、电脑名不变、使用官方源、只装默认勾选的工具、不装 Xcode。
+2. 列出将要做的改动，回车后开始。整个过程只需输入一次登录密码。
+3. 每步显示 `[序号/总数 用时]`，通常 20–60 分钟，请接通电源。
+4. 完成后退出并重新打开终端。选了 `container` 时，首次使用 docker 前执行 `colima start`。
+
+**参数**（省略时询问；没有终端时取默认值）
+
+| 参数 | 说明 | 默认 |
+| --- | --- | --- |
+| `--lang 1\|2\|3\|4` | 英语、简体中文、俄语、繁体中文 | 交互时跟随系统语言，否则英语 |
+| `--cn-mirror` | Homebrew、Go、Rust、Node、pip、npm、cargo 改用中国大陆镜像 | 官方源；重跑时沿用上次选择 |
+| `--with 名称,…` | 可选工具；另有 `default`（默认勾选项）、`all`、`none` | `default` |
+| `--xcode-xip 路径` | 从本地 `.xip` 安装完整 Xcode，并接受其许可协议 | 不装 |
+| `<电脑名>` | 1–63 位英文字母、数字、连字符 | 不改 |
+
+**改动范围**
+
+- 系统：电脑名（仅在指定时修改）；Finder 显示隐藏文件。
+- shell 配置：在 `~/.bash_profile`、`~/.zshrc` 中写入标记块（启用镜像时还有 `~/.cargo/config.toml`），原文件先备份为 `<原文件>.bak-<时间>`，重跑只替换标记块。标记块包含各工具的 PATH、`LANG`/`LC_ALL=en_US.UTF-8`，以及 `ll` `la` `l` 别名。
+- Python：另建 `~/.venvs/python3.x` 虚拟环境，不自动激活。
+- 日志：`~/Library/Logs/macOS_setup_develop_small/`。
+
+**失败与重跑**
+
+失败时显示停在哪一步、日志位置和继续执行的命令。已完成的步骤保留，按提示重跑即可。成功后脚本删除自身；位于 git 仓库内时保留。
 
 # 2. 软件安装
 
