@@ -96,8 +96,11 @@ readonly CONF_JDK_CASK="temurin@25"
 readonly CONF_JDK_VERSION="25"
 readonly CONF_JDK_HOME="/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home"
 
+# musl 交叉编译器所在的第三方 tap 与 formula（tap 名取 formula 的前两段）。
+readonly CONF_MUSL_CROSS_FORMULA="filosottile/musl-cross/musl-cross"
+
 # 可选工具，顺序即勾选列表顺序；定义（分组、是否默认勾选、包名、校验）见第 5 节 comp_define。
-readonly CONF_COMPONENTS="git wget jq ripgrep tree git-lfs yq fd fzf htop tmux gh gnupg java container db k8s pytools"
+readonly CONF_COMPONENTS="git wget jq ripgrep tree git-lfs yq fd fzf htop tmux gh gnupg java container db k8s pytools cross"
 
 # 磁盘：基础环境约 10 GB，可选工具按 COMP_DISK_GB 累加；Xcode 解压峰值按 .xip 大小的 4 倍估算。
 readonly CONF_DISK_BASE_GB=10
@@ -642,6 +645,12 @@ msg_define() {
             MSG_2='Python 工具：uv + pipx'
             MSG_3='Инструменты Python: uv + pipx'
             MSG_4='Python 工具：uv + pipx'
+            ;;
+        item_cross)
+            MSG_1='Cross compilers: mingw-w64 (Windows) + musl-cross (static Linux)'
+            MSG_2='交叉编译器：mingw-w64（Windows）+ musl-cross（Linux 静态链接）'
+            MSG_3='Кросс-компиляторы: mingw-w64 (Windows) + musl-cross (статическая Linux)'
+            MSG_4='交叉編譯器：mingw-w64（Windows）+ musl-cross（Linux 靜態連結）'
             ;;
         # ---- 交互：完整 Xcode ----
         xcode_hint)
@@ -1659,6 +1668,14 @@ comp_define() {
             COMP_CHECK='uv --version && pipx --version'
             COMP_DISK_GB=1
             ;;
+        cross)
+            COMP_GROUP=env
+            COMP_ALIASES="mingw mingw-w64 musl musl-cross"
+            COMP_FORMULAE="mingw-w64 ${CONF_MUSL_CROSS_FORMULA}"
+            COMP_COMMANDS="x86_64-w64-mingw32-gcc x86_64-linux-musl-gcc aarch64-linux-musl-gcc"
+            COMP_CHECK='x86_64-w64-mingw32-gcc --version && x86_64-linux-musl-gcc --version && aarch64-linux-musl-gcc --version'
+            COMP_DISK_GB=3
+            ;;
         *)
             echo "missing component: $1" >&2
             exit 1
@@ -1838,6 +1855,18 @@ comp_profile_db() {
         echo "    export PATH=\"\$HOMEBREW_PREFIX/opt/${keg}/bin:\$PATH\""
         echo "fi"
     done
+}
+
+# ---- 钩子：cross ----
+# musl-cross 在第三方 tap：先 tap；Homebrew 有 trust 命令时再信任该 formula，否则无法加载。
+# 预编译包从 GitHub Releases 下载，不经 --cn-mirror 的镜像。
+comp_pre_cross() {
+    local tap="${CONF_MUSL_CROSS_FORMULA%/*}"
+    brew tap "${tap}" || lib_die comp_fail "${tap}"
+    if brew help trust >/dev/null 2>&1; then
+        brew trust --formula "${CONF_MUSL_CROSS_FORMULA}" || lib_die comp_fail "${CONF_MUSL_CROSS_FORMULA}"
+    fi
+    return 0
 }
 
 # ---- 钩子：pytools ----

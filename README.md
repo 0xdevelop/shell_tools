@@ -156,7 +156,7 @@ curl -fsSLO https://raw.githubusercontent.com/0xdevelop/shell_tools/main/macOS_s
 **安装内容**
 
 - 始终安装：Command Line Tools、Homebrew、Go、Rust、Node（最新 LTS）、Python、VS Code。
-- 可选工具：运行时在勾选列表中选择。默认勾选 `git` `wget` `jq` `ripgrep` `tree`；其余默认不勾：`git-lfs` `yq` `fd` `fzf` `htop` `tmux` `gh` `gnupg`，以及开发环境 `java`（Temurin 25 LTS + Maven + Gradle）、`container`（colima + docker CLI）、`db`（mysql、psql、redis 客户端）、`k8s`（kubectl + helm + k9s）、`pytools`（uv + pipx）。
+- 可选工具：运行时在勾选列表中选择。默认勾选 `git` `wget` `jq` `ripgrep` `tree`；其余默认不勾：`git-lfs` `yq` `fd` `fzf` `htop` `tmux` `gh` `gnupg`，以及开发环境 `java`（Temurin 25 LTS + Maven + Gradle）、`container`（colima + docker CLI）、`db`（mysql、psql、redis 客户端）、`k8s`（kubectl + helm + k9s）、`pytools`（uv + pipx）、`cross`（mingw-w64 + musl-cross 交叉编译器，约 3 GB；musl-cross 来自第三方 tap `filosottile/musl-cross`）。
 - 完整 Xcode：下载需要 Apple ID，脚本无法代为下载。已有 `Xcode_*.xip` 时，运行时输入路径或用 `--xcode-xip` 安装；不提供则不装。
 
 **运行过程**
